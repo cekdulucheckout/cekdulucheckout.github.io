@@ -350,7 +350,7 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
       z-index: 2;
     }
-    
+
     .card-image-wrap {
       position: relative;
       aspect-ratio: 1 / 1;
@@ -384,7 +384,7 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
       z-index: 2;
     }
-    
+
     .product-tag {
       position: absolute;
       bottom: 8px;
@@ -582,7 +582,7 @@
     }
 
     /* =========================================================================
-       POP-UP MODAL PREVIEW PRODUK (LATAR BLUR + PINCH-TO-ZOOM)
+       POP-UP MODAL PREVIEW PRODUK (PRESISI TANPA LETTERBOX + PINCH-TO-ZOOM)
        ========================================================================= */
     .preview-overlay {
       position: fixed;
@@ -594,7 +594,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       opacity: 0;
       transition: opacity 0.2s ease;
     }
@@ -606,9 +606,9 @@
 
     .preview-modal {
       position: relative;
-      width: 100%;
-      max-width: 440px;
-      max-height: 90vh;
+      width: fit-content;
+      max-width: min(92vw, 420px);
+      max-height: 92vh;
       background-color: var(--surface-color);
       border: 1px solid var(--border-color);
       border-radius: 18px;
@@ -617,6 +617,14 @@
       flex-direction: column;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
       animation: modalPopIn 0.2s ease-out;
+    }
+
+    @media (min-width: 768px) {
+      .preview-modal {
+        width: fit-content;
+        max-width: 500px;
+        overflow: hidden;
+      }
     }
 
     @keyframes modalPopIn {
@@ -630,10 +638,62 @@
       }
     }
 
+    /* Pembungkus Gambar Rapat Tanpa Ukuran Kaku / Background */
+    .preview-stage {
+      position: relative;
+      display: inline-block;
+      width: auto;
+      height: auto;
+      line-height: 0;
+      padding: 0;
+      margin: 0;
+      overflow: hidden;
+      touch-action: pinch-zoom;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Ukuran Gambar Responsif Otomatis (Mobile) */
+    @media (max-width: 767px) {
+      .preview-stage img {
+        display: block;
+        width: 92vw;
+        max-width: 420px;
+        height: auto;
+        max-height: 62vh;
+        object-fit: contain;
+        touch-action: pinch-zoom;
+        transform-origin: center center;
+        will-change: transform;
+      }
+    }
+
+    /* Ukuran Gambar Responsif Otomatis (Laptop / Desktop) */
+    @media (min-width: 768px) {
+      .preview-stage img {
+        display: block;
+        width: auto;
+        max-width: 500px;
+        height: auto;
+        max-height: 65vh;
+        object-fit: contain;
+        touch-action: pinch-zoom;
+        transform-origin: center center;
+        will-change: transform;
+        cursor: grab;
+      }
+    }
+
+    .preview-stage img.is-dragging {
+      cursor: grabbing;
+    }
+
+    /* Tombol Tutup Melayang di Pojok Kanan Atas Gambar */
     .preview-close {
       position: absolute;
       top: 10px;
       right: 10px;
+      z-index: 10;
       width: 34px;
       height: 34px;
       border-radius: 50%;
@@ -648,7 +708,6 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      z-index: 10;
       transition: background-color 0.2s, transform 0.15s;
     }
 
@@ -658,80 +717,56 @@
       transform: scale(1.05);
     }
 
-    .preview-stage {
-      position: relative;
-      width: 100%;
-      height: 54vh;
-      max-height: 420px;
-      min-height: 260px;
-      background-color: #F4EFE8;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      touch-action: pinch-zoom;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    .preview-stage img {
-      max-width: 100%;
-      max-height: 100%;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      display: block;
-      touch-action: pinch-zoom;
-      transform-origin: center center;
-      will-change: transform;
-      cursor: grab;
-    }
-
-    .preview-stage img.is-dragging {
-      cursor: grabbing;
-    }
-
+    /* Kapsul Petunjuk Zoom Melayang di Bawah Tengah Dalam Gambar */
     .preview-zoom-hint {
       position: absolute;
-      bottom: 8px;
+      bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
+      z-index: 10;
       background-color: rgba(44, 38, 33, 0.55);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       color: #FFFFFF;
       font-size: 10.5px;
       font-weight: 500;
+      line-height: 1.2;
       padding: 4px 10px;
       border-radius: 999px;
       pointer-events: none;
       white-space: nowrap;
-      z-index: 5;
     }
 
     .preview-reset-zoom {
       position: absolute;
-      bottom: 8px;
-      right: 10px;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
       background-color: rgba(44, 38, 33, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       color: #FFFFFF;
-      border: none;
+      border: 1px solid rgba(255, 255, 255, 0.25);
       font-family: inherit;
       font-size: 11px;
       font-weight: 600;
-      padding: 5px 10px;
+      line-height: 1.2;
+      padding: 6px 11px;
       border-radius: 999px;
       cursor: pointer;
       display: none;
-      z-index: 6;
     }
 
     .preview-reset-zoom.visible {
       display: inline-block;
     }
 
+    /* Panel Info Bawah Menyatu Sejajar Lebar Gambar */
     .preview-info {
-      padding: 14px 16px 16px;
+      width: 0;
+      min-width: 100%;
+      box-sizing: border-box;
+      padding: 13px 15px 15px;
       background-color: var(--surface-color);
       border-top: 1px solid var(--border-color);
     }
@@ -760,18 +795,18 @@
     }
 
     .preview-title {
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text-primary);
-      line-height: 1.4;
-      margin-bottom: 6px;
+      line-height: 1.38;
+      margin-bottom: 5px;
     }
 
     .preview-price {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       color: var(--accent-wood);
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
 
     .preview-btn-shopee {
@@ -780,7 +815,7 @@
       justify-content: center;
       gap: 6px;
       width: 100%;
-      padding: 11px 14px;
+      padding: 10px 14px;
       background-color: var(--shopee-orange);
       color: #FFFFFF;
       text-decoration: none;
@@ -908,12 +943,11 @@
   <!-- Pop-up Preview Gambar Produk -->
   <div class="preview-overlay" id="previewOverlay" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
     <div class="preview-modal" id="previewModal">
-      <button type="button" class="preview-close" id="previewCloseBtn" aria-label="Tutup pratinjau">&times;</button>
-
       <div class="preview-stage" id="previewStage">
+        <button type="button" class="preview-close" id="previewCloseBtn" aria-label="Tutup pratinjau">&times;</button>
+        <button type="button" class="preview-reset-zoom" id="previewResetZoomBtn">Reset Zoom</button>
         <img id="previewImg" src="" alt="Pratinjau produk" draggable="false" />
         <span class="preview-zoom-hint" id="previewZoomHint">Cubit / ketuk 2× untuk perbesar</span>
-        <button type="button" class="preview-reset-zoom" id="previewResetZoomBtn">Reset Zoom</button>
       </div>
 
       <div class="preview-info">
@@ -1324,6 +1358,9 @@
     }
 
     previewStage.addEventListener("touchstart", (e) => {
+      if (e.target.closest("#previewCloseBtn") || e.target.closest("#previewResetZoomBtn")) {
+        return;
+      }
       if (e.touches.length === 2) {
         isDragging = false;
         initialPinchDist = getTouchDistance(e.touches[0], e.touches[1]);
@@ -1331,7 +1368,6 @@
       } else if (e.touches.length === 1) {
         const now = Date.now();
         if (now - lastTapTime < 280) {
-          // Ketuk 2x untuk toggle zoom
           if (zoomScale > 1) {
             resetPreviewZoom();
           } else {
@@ -1378,7 +1414,10 @@
     });
 
     // Dukungan zoom & geser di desktop (double-click, wheel, drag)
-    previewStage.addEventListener("dblclick", () => {
+    previewStage.addEventListener("dblclick", (e) => {
+      if (e.target.closest("#previewCloseBtn") || e.target.closest("#previewResetZoomBtn")) {
+        return;
+      }
       if (zoomScale > 1) {
         resetPreviewZoom();
       } else {
@@ -1397,6 +1436,9 @@
     }, { passive: false });
 
     previewStage.addEventListener("mousedown", (e) => {
+      if (e.target.closest("#previewCloseBtn") || e.target.closest("#previewResetZoomBtn")) {
+        return;
+      }
       if (zoomScale <= 1) return;
       isDragging = true;
       previewImg.classList.add("is-dragging");
@@ -1419,8 +1461,15 @@
     });
 
     // Tutup modal lewat tombol ×, tap area blur di luar modal, atau tombol Esc
-    previewCloseBtn.addEventListener("click", closePreviewModal);
-    previewResetZoomBtn.addEventListener("click", resetPreviewZoom);
+    previewCloseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closePreviewModal();
+    });
+
+    previewResetZoomBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetPreviewZoom();
+    });
 
     previewOverlay.addEventListener("pointerdown", (e) => {
       backdropPointerDown = e.target === previewOverlay;
