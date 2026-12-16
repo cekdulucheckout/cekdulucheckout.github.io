@@ -151,6 +151,7 @@
       display: flex;
       align-items: center;
       gap: 7px;
+      flex-wrap: wrap;
       margin-bottom: 0;
     }
 
@@ -667,6 +668,38 @@
     }
 
     /* =========================================================================
+       NOTIFIKASI TOAST SALIN TAUTAN
+       ========================================================================= */
+    .toast-notification {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 1100;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background-color: rgba(44, 38, 33, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(44, 38, 33, 0.22);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .toast-notification.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =========================================================================
        POP-UP MODAL PREVIEW PRODUK (PRESISI TANPA LETTERBOX + PINCH-TO-ZOOM)
        ========================================================================= */
     .preview-overlay {
@@ -977,6 +1010,20 @@
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"></path>
               </svg>
             </a>
+
+            <!-- 5. Facebook -->
+            <a href="#" target="_blank" rel="noopener noreferrer" class="social-icon-btn" title="Facebook" aria-label="Facebook">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"></path>
+              </svg>
+            </a>
+
+            <!-- 6. Threads -->
+            <a href="#" target="_blank" rel="noopener noreferrer" class="social-icon-btn" title="Threads" aria-label="Threads">
+              <svg width="14" height="14" viewBox="0 0 192 192" fill="currentColor" aria-hidden="true">
+                <path d="M141.537 88.988a66.667 66.667 0 0 0-2.518-1.143c-1.482-27.307-16.403-42.94-41.457-43.1h-.34c-14.986 0-27.449 6.396-35.12 18.036l13.779 9.452c5.73-8.695 14.724-10.548 21.348-10.548h.229c8.249.053 14.474 2.452 18.503 7.129 2.932 3.405 4.893 8.111 5.864 14.05-7.314-1.243-15.224-1.626-23.68-1.14-23.82 1.371-39.134 15.264-38.105 34.568.522 9.792 5.4 18.216 13.735 23.719 7.047 4.652 16.124 6.927 25.557 6.412 12.458-.683 22.231-5.436 29.049-14.127 5.178-6.6 8.453-15.153 9.899-25.93 5.937 3.583 10.337 8.298 12.767 13.966 4.132 9.635 4.373 25.468-8.546 38.376-11.319 11.308-24.925 16.2-45.488 16.351-22.809-.169-40.06-7.484-51.275-21.742C35.236 139.966 29.808 120.682 29.605 96c.203-24.682 5.63-43.966 16.133-57.317C56.954 24.425 74.204 17.11 97.013 16.94c22.975.17 40.526 7.52 52.171 21.847 5.71 7.026 10.015 15.86 12.853 26.162l16.147-4.308c-3.44-12.68-8.853-23.606-16.219-32.668C147.036 9.607 125.202.195 97.07 0h-.113C68.882.195 47.292 9.643 32.788 28.08 19.882 44.485 13.224 67.315 13.001 95.932L13 96v.067c.224 28.617 6.882 51.447 19.788 67.854C47.292 182.358 68.882 191.806 96.957 192h.113c24.96-.173 42.554-6.708 57.048-21.189 18.963-18.945 18.392-42.692 12.142-57.27-4.484-10.454-13.033-18.945-24.723-24.553zm-43.096 40.519c-10.44.588-21.286-4.098-21.82-14.135-.397-7.442 5.296-15.746 22.461-16.735 1.966-.113 3.895-.169 5.79-.169 6.235 0 12.068.606 17.371 1.765-1.978 24.702-13.58 28.713-23.802 29.274z"></path>
+              </svg>
+            </a>
           </div>
         </div>
       </div>
@@ -1022,7 +1069,7 @@
         <input
           type="text"
           id="searchInput"
-          placeholder="Cari nama barang di katalog ini..."
+          placeholder="Cari nama barang atau nomor (misal: 42 / #42)..."
           autocomplete="off"
         />
       </div>
@@ -1055,6 +1102,14 @@
       <button class="btn-reset" id="resetBtn">Reset Pencarian</button>
     </div>
   </main>
+
+  <!-- Notifikasi Toast Salin Link -->
+  <div class="toast-notification" id="toastNotification" role="status" aria-live="polite">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastText">Link produk disalin!</span>
+  </div>
 
   <!-- Pop-up Preview Gambar Produk -->
   <div class="preview-overlay" id="previewOverlay" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
@@ -1097,6 +1152,7 @@
     let activeCategory = "Semua";
     let searchQuery = "";
     let sortBy = "newest";
+    let toastTimer = null;
 
     const productGrid = document.getElementById("productGrid");
     const searchInput = document.getElementById("searchInput");
@@ -1108,6 +1164,10 @@
     const emptyState = document.getElementById("emptyState");
     const emptyMessage = document.getElementById("emptyMessage");
     const resetBtn = document.getElementById("resetBtn");
+
+    // Elemen Toast
+    const toastNotification = document.getElementById("toastNotification");
+    const toastText = document.getElementById("toastText");
 
     // Elemen Pop-up Preview
     const previewOverlay = document.getElementById("previewOverlay");
@@ -1130,6 +1190,15 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function showToast(message) {
+      toastText.textContent = message;
+      toastNotification.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastNotification.classList.remove("show");
+      }, 2400);
     }
 
     function parseCSV(text) {
@@ -1191,6 +1260,69 @@
       }
     }
 
+    function findProductByCode(rawCodeQuery) {
+      const normalized = String(rawCodeQuery || "").toLowerCase().trim().replace(/^#/, "");
+      if (!normalized) return null;
+
+      const isDigits = /^\d+$/.test(normalized);
+      const numVal = isDigits ? parseInt(normalized, 10) : NaN;
+
+      // 1. Cocokkan dengan kolom code produk
+      let found = allProducts.find((item) => {
+        const c = (item.code || "").toLowerCase().trim().replace(/^#/, "");
+        if (!c) return false;
+        if (c === normalized) return true;
+        if (isDigits && /^\d+$/.test(c) && parseInt(c, 10) === numVal) return true;
+        return false;
+      });
+
+      // 2. Cadangan jika produk tidak punya kolom code: cocokkan nomor urut baris
+      if (!found && isDigits) {
+        found = allProducts.find((item) => !item.code && item.rowNumber === numVal);
+      }
+
+      return found || null;
+    }
+
+    function handleHashDeepLink() {
+      const rawHash = window.location.hash;
+      if (!rawHash || rawHash === "#") return;
+
+      const codeQuery = decodeURIComponent(rawHash.replace(/^#/, "")).trim();
+      if (!codeQuery) return;
+
+      const targetProduct = findProductByCode(codeQuery);
+      if (!targetProduct) return;
+
+      // Pindah ke tab niche produk tersebut jika berbeda
+      if (targetProduct.niche.toLowerCase() !== activeNiche.toLowerCase()) {
+        activeNiche = targetProduct.niche;
+        document.querySelectorAll(".niche-tab").forEach((t) => {
+          t.classList.toggle("active", t.dataset.niche.toLowerCase() === activeNiche.toLowerCase());
+        });
+        updateCategoryPills();
+      }
+
+      // Reset filter agar produk muncul di grid dan terbuka di pop-up preview
+      activeCategory = "Semua";
+      searchQuery = "";
+      searchInput.value = "";
+      document.querySelectorAll(".pill").forEach((p) => {
+        p.classList.toggle("active", p.dataset.category === "Semua");
+      });
+
+      renderProducts();
+
+      const targetIndex = currentFilteredProducts.indexOf(targetProduct);
+      if (targetIndex !== -1) {
+        const targetCard = productGrid.children[targetIndex];
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        openPreviewModal(targetIndex);
+      }
+    }
+
     async function loadProducts() {
       checkUrlParams();
       try {
@@ -1220,11 +1352,13 @@
 
         allProducts = rows
           .slice(1)
-          .map((row) => {
+          .map((row, rowIdx) => {
             const rawPin = idxPinned !== -1 ? (row[idxPinned] || "").toLowerCase().trim() : "";
             const isPinned = ["ya", "yes", "1", "true", "pin", "pinned"].includes(rawPin);
+            const rawCode = idxCode !== -1 ? String(row[idxCode] || "").trim().replace(/^#/, "") : "";
 
             return {
+              rowNumber: rowIdx + 1,
               name: row[idxName] || "",
               category: row[idxCat] || "Umum",
               price: row[idxPrice] || "",
@@ -1233,7 +1367,7 @@
               image: row[idxImg] || "",
               shopeeLink: row[idxLink] || "#",
               niche: (idxNiche !== -1 && row[idxNiche]) ? row[idxNiche] : "Perlengkapan Rumah & Dapur",
-              code: idxCode !== -1 ? (row[idxCode] || "") : "",
+              code: rawCode,
               pinned: isPinned
             };
           })
@@ -1243,6 +1377,7 @@
         loadingState.style.display = "none";
         updateCategoryPills();
         renderProducts();
+        handleHashDeepLink();
       } catch (err) {
         loadingState.innerHTML = "<p>Gagal memuat data. Pastikan link CSV Google Sheets sudah benar dan dipublikasikan.</p>";
         productCount.textContent = "Error memuat data";
@@ -1266,28 +1401,42 @@
       activeCategory = "Semua";
     }
 
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (err) {}
+      }
+
+      // Cadangan salin ke clipboard untuk browser lama / non-HTTPS
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        const success = document.execCommand("copy");
+        document.body.removeChild(textArea);
+        return success;
+      } catch (e) {
+        return false;
+      }
+    }
+
     async function shareProduct(btn, index) {
       const item = currentFilteredProducts[index];
       if (!item) return;
 
+      const productNumber = item.code || String(item.rowNumber);
       const baseUrl = window.location.origin + window.location.pathname;
-      const queryParam = item.code ? item.code : item.name;
-      const shareUrl = `${baseUrl}?niche=${encodeURIComponent(item.niche)}&cari=${encodeURIComponent(queryParam)}`;
-      const shareText = `Cek rekomendasi "${item.name}" di cekdulu.checkout:`;
+      const shareUrl = `${baseUrl}#${encodeURIComponent(productNumber)}`;
 
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: item.name,
-            text: shareText,
-            url: shareUrl
-          });
-          return;
-        } catch (err) {}
-      }
-
-      try {
-        await navigator.clipboard.writeText(shareUrl);
+      const copied = await copyTextToClipboard(shareUrl);
+      if (copied) {
+        showToast(`Link produk #${productNumber} disalin!`);
         const originalHtml = btn.innerHTML;
         btn.classList.add("copied");
         btn.innerHTML = "✓";
@@ -1295,7 +1444,7 @@
           btn.classList.remove("copied");
           btn.innerHTML = originalHtml;
         }, 1800);
-      } catch (e) {
+      } else {
         prompt("Salin link produk ini:", shareUrl);
       }
     }
@@ -1305,17 +1454,37 @@
         (item) => item.niche.toLowerCase() === activeNiche.toLowerCase()
       );
 
+      const rawSearch = searchQuery.toLowerCase().trim();
+      const isHashSearch = rawSearch.startsWith("#");
+      const q = rawSearch.replace(/^#/, "").trim();
+      const isNumericQuery = /^\d+$/.test(q);
+      const numericQueryVal = isNumericQuery ? parseInt(q, 10) : NaN;
+
       let filtered = nicheItems.filter((item) => {
         const matchCat =
           activeCategory === "Semua" ||
           item.category.toLowerCase() === activeCategory.toLowerCase();
-        const q = searchQuery.toLowerCase().trim().replace(/^#/, "");
-        const matchSearch =
+
+        if (!q) return matchCat;
+
+        const itemCode = (item.code || "").toLowerCase().trim().replace(/^#/, "");
+        const effectiveCode = itemCode || String(item.rowNumber);
+        const isExactCode =
+          effectiveCode === q ||
+          (isNumericQuery && /^\d+$/.test(effectiveCode) && parseInt(effectiveCode, 10) === numericQueryVal);
+        const isPartialCode = effectiveCode.includes(q);
+
+        // Jika pengguna mengetik tanda pagar (#42), fokus filter pada nomor produk
+        if (isHashSearch) {
+          return matchCat && (isExactCode || isPartialCode);
+        }
+
+        const matchText =
           item.name.toLowerCase().includes(q) ||
           item.category.toLowerCase().includes(q) ||
-          (item.tag && item.tag.toLowerCase().includes(q)) ||
-          (item.code && item.code.toLowerCase().includes(q));
-        return matchCat && matchSearch;
+          (item.tag && item.tag.toLowerCase().includes(q));
+
+        return matchCat && (isExactCode || isPartialCode || matchText);
       });
 
       // Logika Urutkan Harga & Pinned
@@ -1326,6 +1495,19 @@
       } else {
         // Pada mode default "Terbaru", produk dengan kolom pinned = "ya" selalu tampil paling atas
         filtered = [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+      }
+
+      // Prioritaskan nomor produk yang persis sama di urutan teratas saat mencari angka / #nomor
+      if (q && (isHashSearch || isNumericQuery)) {
+        filtered = [...filtered].sort((a, b) => {
+          const codeA = (a.code || String(a.rowNumber)).toLowerCase().trim().replace(/^#/, "");
+          const codeB = (b.code || String(b.rowNumber)).toLowerCase().trim().replace(/^#/, "");
+          const exactA =
+            codeA === q || (isNumericQuery && /^\d+$/.test(codeA) && parseInt(codeA, 10) === numericQueryVal);
+          const exactB =
+            codeB === q || (isNumericQuery && /^\d+$/.test(codeB) && parseInt(codeB, 10) === numericQueryVal);
+          return Number(exactB) - Number(exactA);
+        });
       }
 
       currentFilteredProducts = filtered;
@@ -1350,6 +1532,7 @@
       filtered.forEach((item, index) => {
         const card = document.createElement("article");
         card.className = item.pinned ? "card is-pinned" : "card";
+        const displayNumber = item.code || String(item.rowNumber);
 
         card.innerHTML = `
           <div class="card-image-wrap" onclick="openPreviewModal(${index})">
@@ -1372,7 +1555,7 @@
               <a href="${escapeHtml(item.shopeeLink)}" target="_blank" rel="noopener noreferrer nofollow" class="btn-shopee">
                 Beli di Shopee ↗
               </a>
-              <button type="button" class="btn-share" title="Bagikan produk ini" aria-label="Bagikan produk" onclick="shareProduct(this, ${index})">
+              <button type="button" class="btn-share" title="Salin link produk #${escapeHtml(displayNumber)}" aria-label="Salin link produk #${escapeHtml(displayNumber)}" onclick="shareProduct(this, ${index})">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="18" cy="5" r="3"></circle>
                   <circle cx="6" cy="12" r="3"></circle>
@@ -1442,8 +1625,9 @@
         this.src = "https://placehold.co/600x600/EFE7DD/A67B5B?text=Foto+Produk";
       };
 
-      if (item.code) {
-        previewCode.textContent = `#${item.code}`;
+      const displayCode = item.code || String(item.rowNumber);
+      if (displayCode) {
+        previewCode.textContent = `#${displayCode}`;
         previewCode.style.display = "inline-block";
       } else {
         previewCode.style.display = "none";
@@ -1464,6 +1648,9 @@
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
       resetPreviewZoom();
+      if (window.location.hash) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
     }
 
     // Pinch-to-zoom & geser (touch HP)
@@ -1603,6 +1790,8 @@
         closePreviewModal();
       }
     });
+
+    window.addEventListener("hashchange", handleHashDeepLink);
 
     // =========================================================================
     // EVENT FILTER, PENCARIAN & SORTING
