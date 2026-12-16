@@ -609,12 +609,6 @@
       background-color: var(--accent-wood-light);
     }
 
-    .btn-share.copied {
-      background-color: #DCFCE7;
-      border-color: #16A34A;
-      color: #15803D;
-    }
-
     @media (min-width: 640px) {
       .card-body {
         padding: 13px;
@@ -665,6 +659,50 @@
       padding: 0 16px;
       font-size: 11.5px;
       color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       TOMBOL MELAYANG KEMBALI KE ATAS (BACK TO TOP)
+       ========================================================================= */
+    .btn-back-to-top {
+      position: fixed;
+      bottom: 20px;
+      right: 16px;
+      z-index: 900;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background-color: rgba(44, 38, 33, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(44, 38, 33, 0.22);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease, background-color 0.2s ease;
+    }
+
+    .btn-back-to-top.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .btn-back-to-top:hover {
+      background-color: var(--accent-wood);
+      transform: translateY(-2px);
+    }
+
+    .btn-back-to-top:active {
+      transform: scale(0.95);
     }
 
     /* =========================================================================
@@ -927,12 +965,20 @@
       margin-bottom: 11px;
     }
 
+    .preview-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
     .preview-btn-shopee {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      width: 100%;
+      flex: 1 1 auto;
+      min-width: 0;
       padding: 10px 14px;
       background-color: var(--shopee-orange);
       color: #FFFFFF;
@@ -946,6 +992,149 @@
     .preview-btn-shopee:hover,
     .preview-btn-shopee:active {
       background-color: var(--shopee-orange-hover);
+    }
+
+    .preview-btn-share {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      background-color: var(--bg-color);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .preview-btn-share:hover,
+    .preview-btn-share:active {
+      border-color: var(--accent-wood);
+      background-color: var(--accent-wood-light);
+    }
+
+    /* =========================================================================
+       POP-UP MINI SHARE SHEET (FALLBACK DESKTOP / MULTI-PILIHAN BERBAGI)
+       ========================================================================= */
+    .share-sheet-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1050;
+      background-color: rgba(24, 20, 17, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .share-sheet-overlay.is-open {
+      display: flex;
+    }
+
+    .share-sheet-modal {
+      width: 100%;
+      max-width: 340px;
+      background-color: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(44, 38, 33, 0.22);
+      animation: modalPopIn 0.18s ease-out;
+    }
+
+    .share-sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .share-sheet-heading {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .share-sheet-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-color);
+      color: var(--text-secondary);
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .share-sheet-close:hover {
+      border-color: var(--accent-wood);
+      color: var(--text-primary);
+      background-color: var(--accent-wood-light);
+    }
+
+    .share-sheet-product {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      margin-bottom: 12px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .share-sheet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .share-option-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-color);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+    }
+
+    .share-option-btn:hover,
+    .share-option-btn:active {
+      border-color: var(--accent-wood);
+      background-color: var(--accent-wood-light);
+    }
+
+    .share-option-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--surface-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
   </style>
 
@@ -1103,6 +1292,14 @@
     </div>
   </main>
 
+  <!-- Tombol Melayang Kembali ke Atas -->
+  <button type="button" class="btn-back-to-top" id="backToTopBtn" title="Kembali ke atas" aria-label="Kembali ke atas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="12" y1="19" x2="12" y2="5"></line>
+      <polyline points="5 12 12 5 19 12"></polyline>
+    </svg>
+  </button>
+
   <!-- Notifikasi Toast Salin Link -->
   <div class="toast-notification" id="toastNotification" role="status" aria-live="polite">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1128,8 +1325,78 @@
         </div>
         <h3 class="preview-title" id="previewTitle"></h3>
         <div class="preview-price" id="previewPrice"></div>
-        <a href="#" target="_blank" rel="noopener noreferrer nofollow" class="preview-btn-shopee" id="previewShopeeBtn">
-          Beli di Shopee ↗
+        <div class="preview-actions">
+          <a href="#" target="_blank" rel="noopener noreferrer nofollow" class="preview-btn-shopee" id="previewShopeeBtn">
+            Beli di Shopee ↗
+          </a>
+          <button type="button" class="preview-btn-share" id="previewShareBtn" title="Bagikan produk ini" aria-label="Bagikan produk ini">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pop-up Mini Share Sheet (Fallback Desktop & Pilihan Sosial Media) -->
+  <div class="share-sheet-overlay" id="shareSheetOverlay" role="dialog" aria-modal="true" aria-labelledby="shareSheetHeading">
+    <div class="share-sheet-modal" id="shareSheetModal">
+      <div class="share-sheet-header">
+        <h4 class="share-sheet-heading" id="shareSheetHeading">Bagikan Produk</h4>
+        <button type="button" class="share-sheet-close" id="shareSheetCloseBtn" aria-label="Tutup pilihan berbagi">&times;</button>
+      </div>
+      <p class="share-sheet-product" id="shareSheetProduct"></p>
+
+      <div class="share-sheet-list">
+        <button type="button" class="share-option-btn" id="shareCopyBtn">
+          <span class="share-option-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </span>
+          <span id="shareCopyLabel">Salin Link (#42)</span>
+        </button>
+
+        <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn" id="shareWaBtn">
+          <span class="share-option-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+            </svg>
+          </span>
+          <span>Bagikan ke WhatsApp</span>
+        </a>
+
+        <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn" id="shareXBtn">
+          <span class="share-option-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+            </svg>
+          </span>
+          <span>Bagikan ke X</span>
+        </a>
+
+        <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn" id="shareFbBtn">
+          <span class="share-option-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"></path>
+            </svg>
+          </span>
+          <span>Bagikan ke Facebook</span>
+        </a>
+
+        <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn" id="shareThreadsBtn">
+          <span class="share-option-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 192 192" fill="currentColor">
+              <path d="M141.537 88.988a66.667 66.667 0 0 0-2.518-1.143c-1.482-27.307-16.403-42.94-41.457-43.1h-.34c-14.986 0-27.449 6.396-35.12 18.036l13.779 9.452c5.73-8.695 14.724-10.548 21.348-10.548h.229c8.249.053 14.474 2.452 18.503 7.129 2.932 3.405 4.893 8.111 5.864 14.05-7.314-1.243-15.224-1.626-23.68-1.14-23.82 1.371-39.134 15.264-38.105 34.568.522 9.792 5.4 18.216 13.735 23.719 7.047 4.652 16.124 6.927 25.557 6.412 12.458-.683 22.231-5.436 29.049-14.127 5.178-6.6 8.453-15.153 9.899-25.93 5.937 3.583 10.337 8.298 12.767 13.966 4.132 9.635 4.373 25.468-8.546 38.376-11.319 11.308-24.925 16.2-45.488 16.351-22.809-.169-40.06-7.484-51.275-21.742C35.236 139.966 29.808 120.682 29.605 96c.203-24.682 5.63-43.966 16.133-57.317C56.954 24.425 74.204 17.11 97.013 16.94c22.975.17 40.526 7.52 52.171 21.847 5.71 7.026 10.015 15.86 12.853 26.162l16.147-4.308c-3.44-12.68-8.853-23.606-16.219-32.668C147.036 9.607 125.202.195 97.07 0h-.113C68.882.195 47.292 9.643 32.788 28.08 19.882 44.485 13.224 67.315 13.001 95.932L13 96v.067c.224 28.617 6.882 51.447 19.788 67.854C47.292 182.358 68.882 191.806 96.957 192h.113c24.96-.173 42.554-6.708 57.048-21.189 18.963-18.945 18.392-42.692 12.142-57.27-4.484-10.454-13.033-18.945-24.723-24.553zm-43.096 40.519c-10.44.588-21.286-4.098-21.82-14.135-.397-7.442 5.296-15.746 22.461-16.735 1.966-.113 3.895-.169 5.79-.169 6.235 0 12.068.606 17.371 1.765-1.978 24.702-13.58 28.713-23.802 29.274z"></path>
+            </svg>
+          </span>
+          <span>Bagikan ke Threads</span>
         </a>
       </div>
     </div>
@@ -1148,6 +1415,8 @@
 
     let allProducts = [];
     let currentFilteredProducts = [];
+    let currentPreviewProduct = null;
+    let activeShareData = null;
     let activeNiche = "Perlengkapan Rumah & Dapur";
     let activeCategory = "Semua";
     let searchQuery = "";
@@ -1164,6 +1433,7 @@
     const emptyState = document.getElementById("emptyState");
     const emptyMessage = document.getElementById("emptyMessage");
     const resetBtn = document.getElementById("resetBtn");
+    const backToTopBtn = document.getElementById("backToTopBtn");
 
     // Elemen Toast
     const toastNotification = document.getElementById("toastNotification");
@@ -1182,6 +1452,18 @@
     const previewTitle = document.getElementById("previewTitle");
     const previewPrice = document.getElementById("previewPrice");
     const previewShopeeBtn = document.getElementById("previewShopeeBtn");
+    const previewShareBtn = document.getElementById("previewShareBtn");
+
+    // Elemen Pop-up Mini Share Sheet
+    const shareSheetOverlay = document.getElementById("shareSheetOverlay");
+    const shareSheetCloseBtn = document.getElementById("shareSheetCloseBtn");
+    const shareSheetProduct = document.getElementById("shareSheetProduct");
+    const shareCopyBtn = document.getElementById("shareCopyBtn");
+    const shareCopyLabel = document.getElementById("shareCopyLabel");
+    const shareWaBtn = document.getElementById("shareWaBtn");
+    const shareXBtn = document.getElementById("shareXBtn");
+    const shareFbBtn = document.getElementById("shareFbBtn");
+    const shareThreadsBtn = document.getElementById("shareThreadsBtn");
 
     function escapeHtml(str) {
       return String(str || "")
@@ -1401,6 +1683,9 @@
       activeCategory = "Semua";
     }
 
+    // =========================================================================
+    // MENU SHARE PRODUK MULTI-PILIHAN (WEB SHARE API + FALLBACK POP-UP MINI)
+    // =========================================================================
     async function copyTextToClipboard(text) {
       if (navigator.clipboard && window.isSecureContext) {
         try {
@@ -1409,7 +1694,6 @@
         } catch (err) {}
       }
 
-      // Cadangan salin ke clipboard untuk browser lama / non-HTTPS
       try {
         const textArea = document.createElement("textarea");
         textArea.value = text;
@@ -1426,28 +1710,85 @@
       }
     }
 
-    async function shareProduct(btn, index) {
-      const item = currentFilteredProducts[index];
-      if (!item) return;
-
+    function buildProductSharePayload(item) {
       const productNumber = item.code || String(item.rowNumber);
       const baseUrl = window.location.origin + window.location.pathname;
       const shareUrl = `${baseUrl}#${encodeURIComponent(productNumber)}`;
-
-      const copied = await copyTextToClipboard(shareUrl);
-      if (copied) {
-        showToast(`Link produk #${productNumber} disalin!`);
-        const originalHtml = btn.innerHTML;
-        btn.classList.add("copied");
-        btn.innerHTML = "✓";
-        setTimeout(() => {
-          btn.classList.remove("copied");
-          btn.innerHTML = originalHtml;
-        }, 1800);
-      } else {
-        prompt("Salin link produk ini:", shareUrl);
-      }
+      const shareText = `Cek rekomendasi #${productNumber}: ${item.name} di cekdulu.checkout`;
+      return {
+        productNumber,
+        shareUrl,
+        shareText,
+        title: `#${productNumber} — ${item.name}`
+      };
     }
+
+    function openShareSheetModal(item) {
+      const payload = buildProductSharePayload(item);
+      activeShareData = payload;
+
+      shareSheetProduct.textContent = `#${payload.productNumber} • ${item.name}`;
+      shareCopyLabel.textContent = `Salin Link (#${payload.productNumber})`;
+
+      const waCombined = `${payload.shareText}\n${payload.shareUrl}`;
+      shareWaBtn.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(waCombined)}`;
+      shareXBtn.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(payload.shareText)}&url=${encodeURIComponent(payload.shareUrl)}`;
+      shareFbBtn.href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(payload.shareUrl)}&quote=${encodeURIComponent(payload.shareText)}`;
+      shareThreadsBtn.href = `https://www.threads.net/intent/post?text=${encodeURIComponent(waCombined)}`;
+
+      shareSheetOverlay.classList.add("is-open");
+    }
+
+    function closeShareSheetModal() {
+      shareSheetOverlay.classList.remove("is-open");
+    }
+
+    async function triggerProductShare(item) {
+      if (!item) return;
+      const payload = buildProductSharePayload(item);
+      const isMobileDevice =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && window.innerWidth < 768);
+
+      if (navigator.share && isMobileDevice) {
+        try {
+          await navigator.share({
+            title: payload.title,
+            text: payload.shareText,
+            url: payload.shareUrl
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      openShareSheetModal(item);
+    }
+
+    function shareProduct(index) {
+      const item = currentFilteredProducts[index];
+      triggerProductShare(item);
+    }
+
+    shareCopyBtn.addEventListener("click", async () => {
+      if (!activeShareData) return;
+      const copied = await copyTextToClipboard(activeShareData.shareUrl);
+      closeShareSheetModal();
+      if (copied) {
+        showToast(`Link produk #${activeShareData.productNumber} disalin!`);
+      } else {
+        prompt("Salin link produk ini:", activeShareData.shareUrl);
+      }
+    });
+
+    shareSheetCloseBtn.addEventListener("click", closeShareSheetModal);
+
+    shareSheetOverlay.addEventListener("click", (e) => {
+      if (e.target === shareSheetOverlay) {
+        closeShareSheetModal();
+      }
+    });
 
     function renderProducts() {
       const nicheItems = allProducts.filter(
@@ -1474,7 +1815,6 @@
           (isNumericQuery && /^\d+$/.test(effectiveCode) && parseInt(effectiveCode, 10) === numericQueryVal);
         const isPartialCode = effectiveCode.includes(q);
 
-        // Jika pengguna mengetik tanda pagar (#42), fokus filter pada nomor produk
         if (isHashSearch) {
           return matchCat && (isExactCode || isPartialCode);
         }
@@ -1493,7 +1833,6 @@
       } else if (sortBy === "expensive") {
         filtered = [...filtered].sort((a, b) => b.numericPrice - a.numericPrice);
       } else {
-        // Pada mode default "Terbaru", produk dengan kolom pinned = "ya" selalu tampil paling atas
         filtered = [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned));
       }
 
@@ -1555,7 +1894,7 @@
               <a href="${escapeHtml(item.shopeeLink)}" target="_blank" rel="noopener noreferrer nofollow" class="btn-shopee">
                 Beli di Shopee ↗
               </a>
-              <button type="button" class="btn-share" title="Salin link produk #${escapeHtml(displayNumber)}" aria-label="Salin link produk #${escapeHtml(displayNumber)}" onclick="shareProduct(this, ${index})">
+              <button type="button" class="btn-share" title="Bagikan produk #${escapeHtml(displayNumber)}" aria-label="Bagikan produk #${escapeHtml(displayNumber)}" onclick="shareProduct(${index})">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="18" cy="5" r="3"></circle>
                   <circle cx="6" cy="12" r="3"></circle>
@@ -1618,6 +1957,7 @@
       const item = currentFilteredProducts[index];
       if (!item) return;
 
+      currentPreviewProduct = item;
       resetPreviewZoom();
       previewImg.src = item.image || "https://placehold.co/600x600/EFE7DD/A67B5B?text=Foto+Produk";
       previewImg.alt = item.name;
@@ -1652,6 +1992,13 @@
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
       }
     }
+
+    previewShareBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (currentPreviewProduct) {
+        triggerProductShare(currentPreviewProduct);
+      }
+    });
 
     // Pinch-to-zoom & geser (touch HP)
     function getTouchDistance(t1, t2) {
@@ -1786,12 +2133,33 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && previewOverlay.classList.contains("is-open")) {
-        closePreviewModal();
+      if (e.key === "Escape") {
+        if (shareSheetOverlay.classList.contains("is-open")) {
+          closeShareSheetModal();
+        } else if (previewOverlay.classList.contains("is-open")) {
+          closePreviewModal();
+        }
       }
     });
 
     window.addEventListener("hashchange", handleHashDeepLink);
+
+    // =========================================================================
+    // LOGIKA TOMBOL MELAYANG KEMBALI KE ATAS (BACK TO TOP)
+    // =========================================================================
+    function toggleBackToTopButton() {
+      if (window.scrollY > 400) {
+        backToTopBtn.classList.add("is-visible");
+      } else {
+        backToTopBtn.classList.remove("is-visible");
+      }
+    }
+
+    window.addEventListener("scroll", toggleBackToTopButton, { passive: true });
+
+    backToTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
     // =========================================================================
     // EVENT FILTER, PENCARIAN & SORTING
