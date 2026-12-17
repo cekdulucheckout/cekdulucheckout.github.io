@@ -1287,7 +1287,7 @@
     </div>
 
     <div class="status-box" id="emptyState" style="display: none;">
-      <p id="emptyMessage">Belum ada produk pada kategori ini.</p>
+      <p id="emptyMessage">Produk untuk kategori ini sedang dikurasi, cek lagi segera ya!</p>
       <button class="btn-reset" id="resetBtn">Reset Pencarian</button>
     </div>
   </main>
@@ -1409,18 +1409,27 @@
 
   <script>
     // =========================================================================
-    // TEMPEL LINK CSV GOOGLE SHEETS KAMU DI BAWAH INI:
+    // LINK CSV GOOGLE SHEETS PER KATEGORI UTAMA (TAB SPREADSHEET)
     // =========================================================================
-    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=0&single=true&output=csv";
+    const DEFAULT_NICHE = "Perlengkapan Rumah & Dapur";
+    const SHEET_CSV_URLS = {
+      "Perlengkapan Rumah & Dapur": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=0&single=true&output=csv",
+      "Gadget & Elektronik": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=332057857&single=true&output=csv",
+      "Pakaian & Outfit": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=606022119&single=true&output=csv"
+    };
 
-    let allProducts = [];
+    const productsCache = {};
+    const pendingFetches = {};
+
     let currentFilteredProducts = [];
     let currentPreviewProduct = null;
     let activeShareData = null;
-    let activeNiche = "Perlengkapan Rumah & Dapur";
+    let activeNiche = DEFAULT_NICHE;
     let activeCategory = "Semua";
     let searchQuery = "";
     let sortBy = "newest";
+    let activeLoadToken = 0;
+    let activeHashToken = 0;
     let toastTimer = null;
 
     const productGrid = document.getElementById("productGrid");
@@ -1474,6 +1483,21 @@
         .replace(/'/g, "&#39;");
     }
 
+    function resolveNicheName(rawNiche) {
+      if (!rawNiche) return DEFAULT_NICHE;
+      const target = String(rawNiche).toLowerCase().trim();
+      const matchedKey = Object.keys(SHEET_CSV_URLS).find(
+        (key) => key.toLowerCase() === target
+      );
+      return matchedKey || DEFAULT_NICHE;
+    }
+
+    function syncActiveNicheTab() {
+      document.querySelectorAll(".niche-tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.niche.toLowerCase() === activeNiche.toLowerCase());
+      });
+    }
+
     function showToast(message) {
       toastText.textContent = message;
       toastNotification.classList.add("show");
@@ -1501,8 +1525,8 @@
         } else if (char === "," && !insideQuotes) {
           currentRow.push(currentVal.trim());
           currentVal = "";
-        } else if ((char === "\n" || (char === "\r" && nextChar === "\n")) && !insideQuotes) {
-          if (char === "\r") i++;
+        } else if ((char === "\n" || char === "\r") && !insideQuotes) {
+          if (char === "\r" && nextChar === "\n") i++;
           currentRow.push(currentVal.trim());
           if (currentRow.some((cell) => cell !== "")) rows.push(currentRow);
           currentRow = [];
@@ -1518,6 +1542,49 @@
       return rows;
     }
 
+    function parseProductsFromCsv(csvText, nicheName) {
+      if (!csvText || !csvText.trim()) return [];
+      const rows = parseCSV(csvText);
+      if (rows.length <= 1) return [];
+
+      const headers = rows[0].map((h) => h.trim().toLowerCase());
+      const idxName = headers.indexOf("name");
+      const idxCat = headers.indexOf("category");
+      const idxPrice = headers.indexOf("price");
+      const idxTag = headers.indexOf("tag");
+      const idxImg = headers.indexOf("image");
+      const idxLink = headers.indexOf("shopeelink");
+      const idxCode = headers.indexOf("code");
+      const idxPinned = headers.indexOf("pinned");
+
+      if (idxName === -1) return [];
+
+      return rows
+        .slice(1)
+        .map((row, rowIdx) => {
+          const rawPin = idxPinned !== -1 ? (row[idxPinned] || "").toLowerCase().trim() : "";
+          const isPinned = ["ya", "yes", "1", "true", "pin", "pinned"].includes(rawPin);
+          const rawCode = idxCode !== -1 ? String(row[idxCode] || "").trim().replace(/^#/, "") : "";
+          const priceStr = idxPrice !== -1 ? (row[idxPrice] || "") : "";
+
+          return {
+            rowNumber: rowIdx + 1,
+            name: (row[idxName] || "").trim(),
+            category: idxCat !== -1 && row[idxCat] ? row[idxCat].trim() : "Umum",
+            price: priceStr,
+            numericPrice: extractNumericPrice(priceStr),
+            tag: idxTag !== -1 ? (row[idxTag] || "") : "",
+            image: idxImg !== -1 ? (row[idxImg] || "") : "",
+            shopeeLink: idxLink !== -1 && row[idxLink] ? row[idxLink] : "#",
+            niche: nicheName,
+            code: rawCode,
+            pinned: isPinned
+          };
+        })
+        .filter((item) => item.name !== "")
+        .reverse();
+    }
+
     function extractNumericPrice(priceStr) {
       if (!priceStr) return 0;
       const firstPricePart = priceStr.split("-")[0];
@@ -1531,10 +1598,8 @@
       const sharedNiche = params.get("niche");
 
       if (sharedNiche) {
-        activeNiche = sharedNiche;
-        document.querySelectorAll(".niche-tab").forEach((t) => {
-          t.classList.toggle("active", t.dataset.niche.toLowerCase() === sharedNiche.toLowerCase());
-        });
+        activeNiche = resolveNicheName(sharedNiche);
+        syncActiveNicheTab();
       }
       if (sharedQuery) {
         searchQuery = sharedQuery;
@@ -1542,15 +1607,15 @@
       }
     }
 
-    function findProductByCode(rawCodeQuery) {
+    function findProductInList(list, rawCodeQuery) {
       const normalized = String(rawCodeQuery || "").toLowerCase().trim().replace(/^#/, "");
-      if (!normalized) return null;
+      if (!normalized || !Array.isArray(list)) return null;
 
       const isDigits = /^\d+$/.test(normalized);
       const numVal = isDigits ? parseInt(normalized, 10) : NaN;
 
       // 1. Cocokkan dengan kolom code produk
-      let found = allProducts.find((item) => {
+      let found = list.find((item) => {
         const c = (item.code || "").toLowerCase().trim().replace(/^#/, "");
         if (!c) return false;
         if (c === normalized) return true;
@@ -1560,28 +1625,137 @@
 
       // 2. Cadangan jika produk tidak punya kolom code: cocokkan nomor urut baris
       if (!found && isDigits) {
-        found = allProducts.find((item) => !item.code && item.rowNumber === numVal);
+        found = list.find((item) => !item.code && item.rowNumber === numVal);
       }
 
       return found || null;
     }
 
-    function handleHashDeepLink() {
+    async function fetchNicheData(nicheName) {
+      const resolvedNiche = resolveNicheName(nicheName);
+
+      if (Object.prototype.hasOwnProperty.call(productsCache, resolvedNiche)) {
+        return productsCache[resolvedNiche];
+      }
+
+      if (pendingFetches[resolvedNiche]) {
+        return pendingFetches[resolvedNiche];
+      }
+
+      const csvUrl = SHEET_CSV_URLS[resolvedNiche];
+      const cacheBuster = csvUrl.includes("?") ? "&t=" + Date.now() : "?t=" + Date.now();
+
+      const fetchPromise = fetch(csvUrl + cacheBuster)
+        .then((response) => {
+          if (!response.ok) throw new Error("Gagal memuat CSV");
+          return response.text();
+        })
+        .then((csvText) => {
+          const items = parseProductsFromCsv(csvText, resolvedNiche);
+          productsCache[resolvedNiche] = items;
+          delete pendingFetches[resolvedNiche];
+          return items;
+        })
+        .catch((err) => {
+          delete pendingFetches[resolvedNiche];
+          throw err;
+        });
+
+      pendingFetches[resolvedNiche] = fetchPromise;
+      return fetchPromise;
+    }
+
+    async function loadNicheProducts(nicheName, options = {}) {
+      const resolvedNiche = resolveNicheName(nicheName);
+      const currentToken = ++activeLoadToken;
+
+      activeNiche = resolvedNiche;
+      activeCategory = "Semua";
+      syncActiveNicheTab();
+
+      if (!options.preserveSearch) {
+        searchQuery = "";
+        searchInput.value = "";
+      }
+
+      // Reset tombol kapsul sub-kategori sementara agar tidak menampilkan sub-kategori tab sebelumnya
+      categoryPills.innerHTML = `<button class="pill active" data-category="Semua">Semua</button>`;
+
+      // Jika data tab sudah pernah dimuat (cache), langsung tampilkan tanpa fetch ulang
+      if (Object.prototype.hasOwnProperty.call(productsCache, resolvedNiche)) {
+        loadingState.style.display = "none";
+        updateCategoryPills();
+        renderProducts();
+        return;
+      }
+
+      productGrid.innerHTML = "";
+      emptyState.style.display = "none";
+      loadingState.innerHTML = "<p>Sedang mengambil daftar produk terbaru...</p>";
+      loadingState.style.display = "block";
+      productCount.textContent = "Memuat katalog produk...";
+
+      try {
+        await fetchNicheData(resolvedNiche);
+        if (currentToken !== activeLoadToken) return;
+
+        loadingState.style.display = "none";
+        updateCategoryPills();
+        renderProducts();
+      } catch (err) {
+        if (currentToken !== activeLoadToken) return;
+
+        loadingState.innerHTML = "<p>Gagal memuat data kategori ini. Pastikan link CSV Google Sheets sudah benar dan dipublikasikan.</p>";
+        loadingState.style.display = "block";
+        emptyState.style.display = "none";
+        productCount.textContent = "Error memuat data";
+      }
+    }
+
+    async function handleHashDeepLink() {
       const rawHash = window.location.hash;
       if (!rawHash || rawHash === "#") return;
 
       const codeQuery = decodeURIComponent(rawHash.replace(/^#/, "")).trim();
       if (!codeQuery) return;
 
-      const targetProduct = findProductByCode(codeQuery);
+      const currentHashToken = ++activeHashToken;
+
+      // 1. Cari di tab kategori yang sedang aktif terlebih dahulu
+      if (!Object.prototype.hasOwnProperty.call(productsCache, activeNiche)) {
+        try {
+          await fetchNicheData(activeNiche);
+        } catch (err) {}
+        if (currentHashToken !== activeHashToken) return;
+      }
+
+      let matchedNiche = activeNiche;
+      let targetProduct = findProductInList(productsCache[activeNiche] || [], codeQuery);
+
+      // 2. Jika tidak ada di tab aktif, otomatis cari di kedua tab kategori lainnya
+      if (!targetProduct) {
+        const otherNiches = Object.keys(SHEET_CSV_URLS).filter((n) => n !== activeNiche);
+        await Promise.allSettled(otherNiches.map((n) => fetchNicheData(n)));
+        if (currentHashToken !== activeHashToken) return;
+
+        for (const niche of otherNiches) {
+          const found = findProductInList(productsCache[niche] || [], codeQuery);
+          if (found) {
+            matchedNiche = niche;
+            targetProduct = found;
+            break;
+          }
+        }
+      }
+
       if (!targetProduct) return;
 
-      // Pindah ke tab niche produk tersebut jika berbeda
-      if (targetProduct.niche.toLowerCase() !== activeNiche.toLowerCase()) {
-        activeNiche = targetProduct.niche;
-        document.querySelectorAll(".niche-tab").forEach((t) => {
-          t.classList.toggle("active", t.dataset.niche.toLowerCase() === activeNiche.toLowerCase());
-        });
+      // Pindah ke tab kategori produk tersebut jika berbeda
+      if (matchedNiche !== activeNiche) {
+        activeLoadToken++;
+        activeNiche = matchedNiche;
+        syncActiveNicheTab();
+        loadingState.style.display = "none";
         updateCategoryPills();
       }
 
@@ -1605,72 +1779,26 @@
       }
     }
 
-    async function loadProducts() {
+    async function initCatalog() {
       checkUrlParams();
-      try {
-        const cacheBuster = SHEET_CSV_URL.includes("?") ? "&t=" + Date.now() : "?t=" + Date.now();
-        const response = await fetch(SHEET_CSV_URL + cacheBuster);
-        if (!response.ok) throw new Error("Gagal memuat CSV");
-
-        const csvText = await response.text();
-        const rows = parseCSV(csvText);
-
-        if (rows.length <= 1) {
-          loadingState.innerHTML = "<p>Belum ada data produk di Google Sheets.</p>";
-          productCount.textContent = "0 produk";
-          return;
-        }
-
-        const headers = rows[0].map((h) => h.toLowerCase());
-        const idxName = headers.indexOf("name");
-        const idxCat = headers.indexOf("category");
-        const idxPrice = headers.indexOf("price");
-        const idxTag = headers.indexOf("tag");
-        const idxImg = headers.indexOf("image");
-        const idxLink = headers.indexOf("shopeelink");
-        const idxNiche = headers.indexOf("niche");
-        const idxCode = headers.indexOf("code");
-        const idxPinned = headers.indexOf("pinned");
-
-        allProducts = rows
-          .slice(1)
-          .map((row, rowIdx) => {
-            const rawPin = idxPinned !== -1 ? (row[idxPinned] || "").toLowerCase().trim() : "";
-            const isPinned = ["ya", "yes", "1", "true", "pin", "pinned"].includes(rawPin);
-            const rawCode = idxCode !== -1 ? String(row[idxCode] || "").trim().replace(/^#/, "") : "";
-
-            return {
-              rowNumber: rowIdx + 1,
-              name: row[idxName] || "",
-              category: row[idxCat] || "Umum",
-              price: row[idxPrice] || "",
-              numericPrice: extractNumericPrice(row[idxPrice] || ""),
-              tag: row[idxTag] || "",
-              image: row[idxImg] || "",
-              shopeeLink: row[idxLink] || "#",
-              niche: (idxNiche !== -1 && row[idxNiche]) ? row[idxNiche] : "Perlengkapan Rumah & Dapur",
-              code: rawCode,
-              pinned: isPinned
-            };
-          })
-          .filter((item) => item.name !== "")
-          .reverse();
-
-        loadingState.style.display = "none";
-        updateCategoryPills();
-        renderProducts();
-        handleHashDeepLink();
-      } catch (err) {
-        loadingState.innerHTML = "<p>Gagal memuat data. Pastikan link CSV Google Sheets sudah benar dan dipublikasikan.</p>";
-        productCount.textContent = "Error memuat data";
-      }
+      await loadNicheProducts(activeNiche, { preserveSearch: true });
+      await handleHashDeepLink();
     }
 
     function updateCategoryPills() {
-      const nicheProducts = allProducts.filter(
-        (p) => p.niche.toLowerCase() === activeNiche.toLowerCase()
-      );
-      const uniqueCats = [...new Set(nicheProducts.map((p) => p.category).filter(Boolean))];
+      const nicheProducts = productsCache[activeNiche] || [];
+      const seenCats = new Set();
+      const uniqueCats = [];
+
+      nicheProducts.forEach((p) => {
+        const cat = String(p.category || "").trim();
+        if (!cat) return;
+        const lower = cat.toLowerCase();
+        if (!seenCats.has(lower)) {
+          seenCats.add(lower);
+          uniqueCats.push(cat);
+        }
+      });
 
       categoryPills.innerHTML = `<button class="pill active" data-category="Semua">Semua</button>`;
       uniqueCats.forEach((cat) => {
@@ -1712,8 +1840,11 @@
 
     function buildProductSharePayload(item) {
       const productNumber = item.code || String(item.rowNumber);
-      const baseUrl = window.location.origin + window.location.pathname;
-      const shareUrl = `${baseUrl}#${encodeURIComponent(productNumber)}`;
+      const baseUrl = window.location.href.split("#")[0].split("?")[0];
+      const isDefaultNiche = item.niche === DEFAULT_NICHE;
+      const shareUrl = isDefaultNiche
+        ? `${baseUrl}#${encodeURIComponent(productNumber)}`
+        : `${baseUrl}?niche=${encodeURIComponent(item.niche)}#${encodeURIComponent(productNumber)}`;
       const shareText = `Cek rekomendasi #${productNumber}: ${item.name} di cekdulu.checkout`;
       return {
         productNumber,
@@ -1791,9 +1922,7 @@
     });
 
     function renderProducts() {
-      const nicheItems = allProducts.filter(
-        (item) => item.niche.toLowerCase() === activeNiche.toLowerCase()
-      );
+      const nicheItems = productsCache[activeNiche] || [];
 
       const rawSearch = searchQuery.toLowerCase().trim();
       const isHashSearch = rawSearch.startsWith("#");
@@ -1855,7 +1984,7 @@
       if (filtered.length === 0) {
         emptyState.style.display = "block";
         if (nicheItems.length === 0) {
-          emptyMessage.textContent = `Katalog "${activeNiche}" sedang dalam tahap kurasi dan akan segera hadir!`;
+          emptyMessage.textContent = "Produk untuk kategori ini sedang dikurasi, cek lagi segera ya!";
           resetBtn.style.display = "none";
         } else {
           emptyMessage.textContent = "Barang yang kamu cari tidak ditemukan.";
@@ -2172,14 +2301,19 @@
     nicheTabs.addEventListener("click", (e) => {
       const btn = e.target.closest(".niche-tab");
       if (!btn) return;
-      document.querySelectorAll(".niche-tab").forEach((t) => t.classList.remove("active"));
-      btn.classList.add("active");
-      activeNiche = btn.dataset.niche;
-      searchQuery = "";
-      searchInput.value = "";
+
+      const nextNiche = resolveNicheName(btn.dataset.niche);
+      if (
+        nextNiche === activeNiche &&
+        Object.prototype.hasOwnProperty.call(productsCache, nextNiche) &&
+        !searchQuery
+      ) {
+        return;
+      }
+
+      activeHashToken++;
       window.history.replaceState({}, "", window.location.pathname);
-      updateCategoryPills();
-      renderProducts();
+      loadNicheProducts(nextNiche);
     });
 
     categoryPills.addEventListener("click", (e) => {
@@ -2208,7 +2342,7 @@
       renderProducts();
     });
 
-    loadProducts();
+    initCatalog();
   </script>
 </body>
 </html>
