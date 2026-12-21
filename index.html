@@ -25,7 +25,6 @@
       --shadow-sm: 0 3px 12px rgba(44, 38, 33, 0.05);
     }
 
-    /* [PERBAIKAN] Mengubah "- {" menjadi "* {" agar reset CSS berjalan normal */
     * {
       box-sizing: border-box;
       margin: 0;
@@ -1398,7 +1397,6 @@
       <div class="preview-stage" id="previewStage">
         <button type="button" class="preview-close" id="previewCloseBtn" aria-label="Tutup pratinjau">&times;</button>
         <button type="button" class="preview-reset-zoom" id="previewResetZoomBtn">Reset Zoom</button>
-        <!-- [OPTIMASI 2] Tambahkan decoding="async" pada gambar pratinjau -->
         <img id="previewImg" src="" alt="Pratinjau produk" draggable="false" decoding="async" />
         <span class="preview-zoom-hint" id="previewZoomHint">Cubit / ketuk 2× untuk perbesar</span>
       </div>
@@ -1503,14 +1501,28 @@
       "Pakaian & Outfit": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=606022119&single=true&output=csv"
     };
 
-    // [OPTIMASI 1] Konfigurasi jumlah produk per tahap (Pagination)
+    // [OPTIMASI 1 & PRELOAD] Konfigurasi pagination & background image preloading
     const ITEMS_PER_PAGE = 12;
+    const PRELOAD_BATCH_SIZE = 16; // Jumlah produk berikutnya yang di-preload di latar belakang (12–16)
+    const PRELOAD_CONCURRENCY = 3; // Maksimal 3 unduhan gambar latar belakang secara bersamaan
+    const MAX_RETAINED_PRELOADS = 36; // Batas cache objek Image di memori agar RAM HP tetap ringan
+    const FALLBACK_CARD_IMAGE = "https://placehold.co/400x400/EFE7DD/A67B5B?text=Foto+Produk";
 
     const productsCache = {};
     const pendingFetches = {};
 
+    // [PRELOAD] State pelacak background preloading
+    let preloadGeneration = 0;
+    let preloadIdleId = null;
+    let preloadUsesIdleCallback = false;
+    const preloadedUrls = new Set();
+    const failedPreloadUrls = new Set();
+    const inFlightPreloadUrls = new Set();
+    const activePreloadImages = new Set();
+    const preloadedImageCache = new Map();
+
     let currentFilteredProducts = [];
-    let visibleCount = ITEMS_PER_PAGE; // [OPTIMASI 1]
+    let visibleCount = ITEMS_PER_PAGE;
     let currentPreviewProduct = null;
     let activeShareData = null;
     let activeNiche = DEFAULT_NICHE;
@@ -1533,7 +1545,7 @@
     const resetBtn = document.getElementById("resetBtn");
     const backToTopBtn = document.getElementById("backToTopBtn");
 
-    // [OPTIMASI 1] Elemen Pagination
+    // Elemen Pagination
     const loadMoreWrap = document.getElementById("loadMoreWrap");
     const loadMoreBtn = document.getElementById("loadMoreBtn");
     const loadMoreInfo = document.getElementById("loadMoreInfo");
@@ -1668,7 +1680,7 @@
             price: priceStr,
             numericPrice: extractNumericPrice(priceStr),
             tag: idxTag !== -1 ? (row[idxTag] || "") : "",
-            image: idxImg !== -1 ? (row[idxImg] || "") : "",
+            image: idxImg !== -1 ? (row[idxImg] || "").trim() : "",
             shopeeLink: idxLink !== -1 && row[idxLink] ? row[idxLink] : "#",
             niche: nicheName,
             code: rawCode,
@@ -1763,6 +1775,8 @@
       const resolvedNiche = resolveNicheName(nicheName);
       const currentToken = ++activeLoadToken;
 
+      cancelScheduledPreload(); // [PRELOAD] Batalkan antrean preload dari tab sebelumnya
+
       activeNiche = resolvedNiche;
       activeCategory = "Semua";
       syncActiveNicheTab();
@@ -1784,7 +1798,7 @@
       }
 
       productGrid.innerHTML = "";
-      loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1] Sembunyikan tombol saat loading tab baru
+      loadMoreWrap.classList.remove("is-visible");
       emptyState.style.display = "none";
       loadingState.innerHTML = "<p>Sedang mengambil daftar produk terbaru...</p>";
       loadingState.style.display = "block";
@@ -1803,7 +1817,7 @@
         loadingState.innerHTML = "<p>Gagal memuat data kategori ini. Pastikan link CSV Google Sheets sudah benar dan dipublikasikan.</p>";
         loadingState.style.display = "block";
         emptyState.style.display = "none";
-        loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1]
+        loadMoreWrap.classList.remove("is-visible");
         productCount.textContent = "Error memuat data";
       }
     }
@@ -1867,12 +1881,14 @@
 
       const targetIndex = currentFilteredProducts.indexOf(targetProduct);
       if (targetIndex !== -1) {
-        // [OPTIMASI 1] Jika produk dari tautan #kode berada di batch berikutnya, muat hingga produk tersebut ikut tampil
+        // Jika produk dari tautan #kode berada di batch berikutnya, muat hingga produk tersebut ikut tampil
         if (targetIndex >= visibleCount) {
           const prevCount = visibleCount;
           visibleCount = Math.ceil((targetIndex + 1) / ITEMS_PER_PAGE) * ITEMS_PER_PAGE;
-          appendProductBatch(prevCount, visibleCount);
+          cancelScheduledPreload(); // [PRELOAD] Perbarui target preload ke batch sesudahnya
+          const extraBatchImages = appendProductBatch(prevCount, visibleCount);
           updatePaginationUI();
+          scheduleNextBatchPreload(extraBatchImages);
         }
 
         const targetCard = productGrid.children[targetIndex];
@@ -2026,28 +2042,251 @@
     });
 
     // =========================================================================
-    // [OPTIMASI 1, 2, 3] HELPER PEMBUATAN KARTU, BATCH APPEND & PAGINATION UI
+    // [PRELOAD] BACKGROUND IMAGE PRELOADING UNTUK BATCH BERIKUTNYA
+    // =========================================================================
+    function cancelScheduledPreload() {
+      preloadGeneration++;
+      if (preloadIdleId !== null) {
+        if (preloadUsesIdleCallback && typeof window.cancelIdleCallback === "function") {
+          window.cancelIdleCallback(preloadIdleId);
+        } else {
+          clearTimeout(preloadIdleId);
+        }
+        preloadIdleId = null;
+      }
+    }
+
+    function isLowBandwidthMode() {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!conn) return false;
+      return Boolean(conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g");
+    }
+
+    function retainPreloadedImage(url, img) {
+      if (preloadedImageCache.has(url)) {
+        preloadedImageCache.delete(url);
+      }
+      preloadedImageCache.set(url, img);
+      if (preloadedImageCache.size > MAX_RETAINED_PRELOADS) {
+        const oldestKey = preloadedImageCache.keys().next().value;
+        preloadedImageCache.delete(oldestKey);
+      }
+    }
+
+    function waitForImagesToSettle(images, maxWaitMs = 4000) {
+      return new Promise((resolve) => {
+        if (!images || images.length === 0) {
+          resolve();
+          return;
+        }
+
+        // Tunggu 1 frame agar posisi kartu di layar sudah terhitung akurat
+        requestAnimationFrame(() => {
+          const viewportLimit = window.innerHeight + 600;
+          let targets = images.filter((img) => {
+            if (img.loading === "eager") return true;
+            const rect = img.getBoundingClientRect();
+            return rect.height > 0 && rect.top <= viewportLimit;
+          });
+
+          // Fallback jika tidak ada elemen yang terdeteksi di dekat viewport
+          if (targets.length === 0) {
+            targets = images.slice(0, Math.min(4, images.length));
+          }
+
+          const pending = targets.filter((img) => !img.complete);
+          if (pending.length === 0) {
+            resolve();
+            return;
+          }
+
+          let settled = 0;
+          let finished = false;
+          const done = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            resolve();
+          };
+
+          const onSettle = () => {
+            settled++;
+            if (settled >= pending.length) done();
+          };
+
+          const timer = setTimeout(done, maxWaitMs);
+          pending.forEach((img) => {
+            img.addEventListener("load", onSettle, { once: true });
+            img.addEventListener("error", onSettle, { once: true });
+          });
+        });
+      });
+    }
+
+    function getNextBatchPreloadUrls() {
+      const start = visibleCount;
+      const end = Math.min(start + PRELOAD_BATCH_SIZE, currentFilteredProducts.length);
+      if (start >= end) return [];
+
+      const urls = [];
+      const seen = new Set();
+
+      for (let i = start; i < end; i++) {
+        const url = String(currentFilteredProducts[i].image || "").trim();
+        if (
+          !url ||
+          url === "#" ||
+          url === "-" ||
+          url === FALLBACK_CARD_IMAGE ||
+          seen.has(url) ||
+          preloadedUrls.has(url) ||
+          failedPreloadUrls.has(url) ||
+          inFlightPreloadUrls.has(url)
+        ) {
+          continue;
+        }
+        seen.add(url);
+        urls.push(url);
+      }
+
+      return urls;
+    }
+
+    function runWhenBrowserIdle(fn) {
+      if (typeof window.requestIdleCallback === "function") {
+        preloadUsesIdleCallback = true;
+        preloadIdleId = window.requestIdleCallback(
+          () => {
+            preloadIdleId = null;
+            fn();
+          },
+          { timeout: 1500 }
+        );
+      } else {
+        preloadUsesIdleCallback = false;
+        preloadIdleId = setTimeout(() => {
+          preloadIdleId = null;
+          fn();
+        }, 300);
+      }
+    }
+
+    function runPreloadQueue(urls, token) {
+      if (!urls.length || token !== preloadGeneration || isLowBandwidthMode()) return;
+
+      let cursor = 0;
+      let activeCount = 0;
+
+      const launchNext = () => {
+        if (token !== preloadGeneration) return;
+
+        while (activeCount < PRELOAD_CONCURRENCY && cursor < urls.length) {
+          const url = urls[cursor++];
+          if (
+            preloadedUrls.has(url) ||
+            failedPreloadUrls.has(url) ||
+            inFlightPreloadUrls.has(url)
+          ) {
+            continue;
+          }
+
+          activeCount++;
+          inFlightPreloadUrls.add(url);
+
+          const img = new Image();
+          img.decoding = "async";
+          if ("fetchPriority" in img) {
+            img.fetchPriority = "low";
+          }
+          // Tahan referensi agar request tidak dibatalkan garbage collector di tengah jalan
+          activePreloadImages.add(img);
+
+          const finalize = (success) => {
+            inFlightPreloadUrls.delete(url);
+            activePreloadImages.delete(img);
+            activeCount--;
+
+            if (success) {
+              preloadedUrls.add(url);
+              retainPreloadedImage(url, img);
+            } else {
+              failedPreloadUrls.add(url);
+            }
+
+            if (token === preloadGeneration && cursor < urls.length) {
+              setTimeout(launchNext, 40);
+            }
+          };
+
+          img.onload = () => {
+            if (img.naturalWidth > 0) {
+              if (typeof img.decode === "function") {
+                img.decode().then(() => finalize(true)).catch(() => finalize(true));
+              } else {
+                finalize(true);
+              }
+            } else {
+              finalize(false);
+            }
+          };
+
+          img.onerror = () => finalize(false);
+          img.src = url;
+        }
+      };
+
+      launchNext();
+    }
+
+    async function scheduleNextBatchPreload(currentBatchImages) {
+      if (visibleCount >= currentFilteredProducts.length || isLowBandwidthMode()) {
+        return;
+      }
+
+      const token = preloadGeneration;
+      await waitForImagesToSettle(currentBatchImages);
+
+      if (token !== preloadGeneration) return;
+
+      const urlsToPreload = getNextBatchPreloadUrls();
+      if (urlsToPreload.length === 0) return;
+
+      runWhenBrowserIdle(() => {
+        if (token !== preloadGeneration) return;
+        runPreloadQueue(urlsToPreload, token);
+      });
+    }
+
+    // =========================================================================
+    // HELPER PEMBUATAN KARTU, BATCH APPEND & PAGINATION UI
     // =========================================================================
     function createProductCard(item, index) {
       const card = document.createElement("article");
       card.className = item.pinned ? "card is-pinned" : "card";
       const displayNumber = item.code || String(item.rowNumber);
-      const fallbackImg = "https://placehold.co/400x400/EFE7DD/A67B5B?text=Foto+Produk";
-      const imgSrc = item.image || fallbackImg;
+      const rawImgUrl = String(item.image || "").trim();
+      const imgSrc = rawImgUrl || FALLBACK_CARD_IMAGE;
 
-      // [OPTIMASI 2] loading="lazy", decoding="async", width/height stabil, dan pengaman onerror
-      // [OPTIMASI 3] Trigger class .is-loaded untuk mematikan animasi skeleton saat foto selesai dimuat
+      // [PRELOAD] 4 kartu awal diprioritaskan (eager + high); kartu yang sudah di-preload langsung eager & tampil instan
+      const isAlreadyPreloaded = Boolean(rawImgUrl && preloadedUrls.has(rawImgUrl));
+      const isAboveFoldPriority = index < 4;
+      const loadingAttr = isAboveFoldPriority || isAlreadyPreloaded ? "eager" : "lazy";
+      const priorityAttr = isAboveFoldPriority ? 'fetchpriority="high"' : "";
+      const loadedClass = isAlreadyPreloaded ? " is-loaded" : "";
+
       card.innerHTML = `
-        <div class="card-image-wrap" onclick="openPreviewModal(${index})">
+        <div class="card-image-wrap${loadedClass}" onclick="openPreviewModal(${index})">
           <img
+            class="${isAlreadyPreloaded ? "is-loaded" : ""}"
             src="${escapeHtml(imgSrc)}"
             alt="${escapeHtml(item.name)}"
             width="400"
             height="400"
-            loading="lazy"
+            loading="${loadingAttr}"
             decoding="async"
+            ${priorityAttr}
             onload="this.classList.add('is-loaded'); this.parentElement.classList.add('is-loaded');"
-            onerror="this.onerror=null; this.src='${fallbackImg}'; this.classList.add('is-loaded'); this.parentElement.classList.add('is-loaded');"
+            onerror="this.onerror=null; this.src='${FALLBACK_CARD_IMAGE}'; this.classList.add('is-loaded'); this.parentElement.classList.add('is-loaded');"
           />
           ${item.code ? `<span class="product-code">#${escapeHtml(item.code)}</span>` : ""}
           ${item.pinned ? `<span class="product-pin">⭐ Pilihan</span>` : ""}
@@ -2080,23 +2319,42 @@
         </div>
       `;
 
-      // [OPTIMASI 3] Jika gambar sudah ada di cache browser, langsung tampilkan tanpa animasi skeleton
+      // [PRELOAD] Catat gambar yang berhasil dimuat agar tidak di-preload ulang jika urutan berubah
       const imgEl = card.querySelector("img");
-      if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
-        imgEl.classList.add("is-loaded");
-        imgEl.parentElement.classList.add("is-loaded");
+      if (imgEl) {
+        if (imgEl.complete && imgEl.naturalWidth > 0) {
+          imgEl.classList.add("is-loaded");
+          imgEl.parentElement.classList.add("is-loaded");
+          if (rawImgUrl) preloadedUrls.add(rawImgUrl);
+        } else if (rawImgUrl && !isAlreadyPreloaded) {
+          imgEl.addEventListener(
+            "load",
+            () => {
+              if (imgEl.naturalWidth > 0) {
+                preloadedUrls.add(rawImgUrl);
+              }
+            },
+            { once: true }
+          );
+        }
       }
 
       return card;
     }
 
+    // [PRELOAD] Mengembalikan array elemen <img> pada batch yang baru ditambahkan
     function appendProductBatch(startIndex, endIndex) {
       const fragment = document.createDocumentFragment();
+      const batchImages = [];
       const sliceEnd = Math.min(endIndex, currentFilteredProducts.length);
       for (let i = startIndex; i < sliceEnd; i++) {
-        fragment.appendChild(createProductCard(currentFilteredProducts[i], i));
+        const card = createProductCard(currentFilteredProducts[i], i);
+        const imgEl = card.querySelector("img");
+        if (imgEl) batchImages.push(imgEl);
+        fragment.appendChild(card);
       }
       productGrid.appendChild(fragment);
+      return batchImages;
     }
 
     function updatePaginationUI() {
@@ -2120,7 +2378,9 @@
     }
 
     function renderProducts() {
-      // Tetap memproses keseluruhan data produk pada niche aktif (semua ~80 produk)
+      cancelScheduledPreload(); // [PRELOAD] Batalkan antrean preload lama saat filter/cari/urutkan berubah
+
+      // Tetap memproses keseluruhan data produk pada niche aktif
       const nicheItems = productsCache[activeNiche] || [];
 
       const rawSearch = searchQuery.toLowerCase().trim();
@@ -2178,12 +2438,12 @@
       }
 
       currentFilteredProducts = filtered;
-      visibleCount = ITEMS_PER_PAGE; // [OPTIMASI 1] Reset ke 12 produk pertama saat filter/cari/urutkan berubah
+      visibleCount = ITEMS_PER_PAGE;
       productGrid.innerHTML = "";
 
       if (filtered.length === 0) {
         emptyState.style.display = "block";
-        loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1]
+        loadMoreWrap.classList.remove("is-visible");
         if (nicheItems.length === 0) {
           emptyMessage.textContent = "Produk untuk kategori ini sedang dikurasi, cek lagi segera ya!";
           resetBtn.style.display = "none";
@@ -2196,16 +2456,19 @@
       }
 
       emptyState.style.display = "none";
-      appendProductBatch(0, visibleCount); // [OPTIMASI 1] Render 12 produk pertama saja
+      const batchImages = appendProductBatch(0, visibleCount);
       updatePaginationUI();
+      scheduleNextBatchPreload(batchImages); // [PRELOAD] Jadwalkan preload 16 produk berikutnya setelah batch awal tampil
     }
 
-    // [OPTIMASI 1] Event tombol "Muat Lebih Banyak" (hanya menambah 12 kartu baru tanpa render ulang kartu lama)
+    // Event tombol "Muat Lebih Banyak" + jadwalkan preload batch selanjutnya
     loadMoreBtn.addEventListener("click", () => {
       const startIndex = visibleCount;
       visibleCount += ITEMS_PER_PAGE;
-      appendProductBatch(startIndex, visibleCount);
+      cancelScheduledPreload(); // [PRELOAD]
+      const newBatchImages = appendProductBatch(startIndex, visibleCount);
       updatePaginationUI();
+      scheduleNextBatchPreload(newBatchImages); // [PRELOAD]
     });
 
     // =========================================================================
