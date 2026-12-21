@@ -25,6 +25,7 @@
       --shadow-sm: 0 3px 12px rgba(44, 38, 33, 0.05);
     }
 
+    /* [PERBAIKAN] Mengubah "- {" menjadi "* {" agar reset CSS berjalan normal */
     * {
       box-sizing: border-box;
       margin: 0;
@@ -437,20 +438,51 @@
       z-index: 2;
     }
 
+    /* [OPTIMASI 3] Placeholder skeleton abu-abu muda + aspect-ratio tetap (anti layout shift) */
     .card-image-wrap {
       position: relative;
+      width: 100%;
       aspect-ratio: 1 / 1;
-      background-color: #F2ECE4;
+      background-color: #ECEAE6;
+      background-image: linear-gradient(
+        90deg,
+        #ECEAE6 0%,
+        #F5F3F0 50%,
+        #ECEAE6 100%
+      );
+      background-size: 200% 100%;
+      animation: skeletonShimmer 1.4s ease-in-out infinite;
       overflow: hidden;
       cursor: zoom-in;
+    }
+
+    .card-image-wrap.is-loaded {
+      animation: none;
+      background-image: none;
+      background-color: #EFECE7;
+    }
+
+    @keyframes skeletonShimmer {
+      0% {
+        background-position: 200% 0;
+      }
+      100% {
+        background-position: -200% 0;
+      }
     }
 
     .card-image-wrap img {
       width: 100%;
       height: 100%;
+      aspect-ratio: 1 / 1;
       object-fit: cover;
       display: block;
-      transition: transform 0.25s ease;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .card-image-wrap img.is-loaded {
+      opacity: 1;
     }
 
     .card-image-wrap:hover img {
@@ -628,6 +660,50 @@
         height: 38px;
         flex: 0 0 38px;
       }
+    }
+
+    /* [OPTIMASI 1] Styling tombol pagination "Muat Lebih Banyak" */
+    .load-more-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 22px;
+      text-align: center;
+    }
+
+    .load-more-wrap.is-visible {
+      display: flex;
+    }
+
+    .btn-load-more {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 24px;
+      border-radius: 999px;
+      border: 1.5px solid var(--accent-wood);
+      background-color: var(--surface-color);
+      color: var(--accent-wood);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn-load-more:hover,
+    .btn-load-more:active {
+      background-color: var(--accent-wood);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    .load-more-info {
+      font-size: 11.5px;
+      color: var(--text-secondary);
     }
 
     .status-box {
@@ -1282,6 +1358,14 @@
 
     <div class="product-grid" id="productGrid"></div>
 
+    <!-- [OPTIMASI 1] Tombol Pagination "Muat Lebih Banyak" -->
+    <div class="load-more-wrap" id="loadMoreWrap">
+      <button type="button" class="btn-load-more" id="loadMoreBtn">
+        Muat Lebih Banyak
+      </button>
+      <span class="load-more-info" id="loadMoreInfo"></span>
+    </div>
+
     <div class="status-box" id="loadingState">
       <p>Sedang mengambil daftar produk terbaru...</p>
     </div>
@@ -1314,7 +1398,8 @@
       <div class="preview-stage" id="previewStage">
         <button type="button" class="preview-close" id="previewCloseBtn" aria-label="Tutup pratinjau">&times;</button>
         <button type="button" class="preview-reset-zoom" id="previewResetZoomBtn">Reset Zoom</button>
-        <img id="previewImg" src="" alt="Pratinjau produk" draggable="false" />
+        <!-- [OPTIMASI 2] Tambahkan decoding="async" pada gambar pratinjau -->
+        <img id="previewImg" src="" alt="Pratinjau produk" draggable="false" decoding="async" />
         <span class="preview-zoom-hint" id="previewZoomHint">Cubit / ketuk 2× untuk perbesar</span>
       </div>
 
@@ -1418,10 +1503,14 @@
       "Pakaian & Outfit": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgFVUYUEYH3dF32c8aYzHoKqvhp8O3PatrhVCWTZaK84q3_9b9d0BHE_iybxEZMTc3s8RXVaXAnEQK/pub?gid=606022119&single=true&output=csv"
     };
 
+    // [OPTIMASI 1] Konfigurasi jumlah produk per tahap (Pagination)
+    const ITEMS_PER_PAGE = 12;
+
     const productsCache = {};
     const pendingFetches = {};
 
     let currentFilteredProducts = [];
+    let visibleCount = ITEMS_PER_PAGE; // [OPTIMASI 1]
     let currentPreviewProduct = null;
     let activeShareData = null;
     let activeNiche = DEFAULT_NICHE;
@@ -1443,6 +1532,11 @@
     const emptyMessage = document.getElementById("emptyMessage");
     const resetBtn = document.getElementById("resetBtn");
     const backToTopBtn = document.getElementById("backToTopBtn");
+
+    // [OPTIMASI 1] Elemen Pagination
+    const loadMoreWrap = document.getElementById("loadMoreWrap");
+    const loadMoreBtn = document.getElementById("loadMoreBtn");
+    const loadMoreInfo = document.getElementById("loadMoreInfo");
 
     // Elemen Toast
     const toastNotification = document.getElementById("toastNotification");
@@ -1690,6 +1784,7 @@
       }
 
       productGrid.innerHTML = "";
+      loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1] Sembunyikan tombol saat loading tab baru
       emptyState.style.display = "none";
       loadingState.innerHTML = "<p>Sedang mengambil daftar produk terbaru...</p>";
       loadingState.style.display = "block";
@@ -1708,6 +1803,7 @@
         loadingState.innerHTML = "<p>Gagal memuat data kategori ini. Pastikan link CSV Google Sheets sudah benar dan dipublikasikan.</p>";
         loadingState.style.display = "block";
         emptyState.style.display = "none";
+        loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1]
         productCount.textContent = "Error memuat data";
       }
     }
@@ -1771,6 +1867,14 @@
 
       const targetIndex = currentFilteredProducts.indexOf(targetProduct);
       if (targetIndex !== -1) {
+        // [OPTIMASI 1] Jika produk dari tautan #kode berada di batch berikutnya, muat hingga produk tersebut ikut tampil
+        if (targetIndex >= visibleCount) {
+          const prevCount = visibleCount;
+          visibleCount = Math.ceil((targetIndex + 1) / ITEMS_PER_PAGE) * ITEMS_PER_PAGE;
+          appendProductBatch(prevCount, visibleCount);
+          updatePaginationUI();
+        }
+
         const targetCard = productGrid.children[targetIndex];
         if (targetCard) {
           targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1921,7 +2025,102 @@
       }
     });
 
+    // =========================================================================
+    // [OPTIMASI 1, 2, 3] HELPER PEMBUATAN KARTU, BATCH APPEND & PAGINATION UI
+    // =========================================================================
+    function createProductCard(item, index) {
+      const card = document.createElement("article");
+      card.className = item.pinned ? "card is-pinned" : "card";
+      const displayNumber = item.code || String(item.rowNumber);
+      const fallbackImg = "https://placehold.co/400x400/EFE7DD/A67B5B?text=Foto+Produk";
+      const imgSrc = item.image || fallbackImg;
+
+      // [OPTIMASI 2] loading="lazy", decoding="async", width/height stabil, dan pengaman onerror
+      // [OPTIMASI 3] Trigger class .is-loaded untuk mematikan animasi skeleton saat foto selesai dimuat
+      card.innerHTML = `
+        <div class="card-image-wrap" onclick="openPreviewModal(${index})">
+          <img
+            src="${escapeHtml(imgSrc)}"
+            alt="${escapeHtml(item.name)}"
+            width="400"
+            height="400"
+            loading="lazy"
+            decoding="async"
+            onload="this.classList.add('is-loaded'); this.parentElement.classList.add('is-loaded');"
+            onerror="this.onerror=null; this.src='${fallbackImg}'; this.classList.add('is-loaded'); this.parentElement.classList.add('is-loaded');"
+          />
+          ${item.code ? `<span class="product-code">#${escapeHtml(item.code)}</span>` : ""}
+          ${item.pinned ? `<span class="product-pin">⭐ Pilihan</span>` : ""}
+          ${item.tag ? `<span class="product-tag">${escapeHtml(item.tag)}</span>` : ""}
+          <button type="button" class="btn-preview-eye" title="Lihat pratinjau gambar" aria-label="Lihat pratinjau gambar" onclick="event.stopPropagation(); openPreviewModal(${index});">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div class="card-body">
+          <span class="card-category">${escapeHtml(item.category)}</span>
+          <h2 class="card-title">${escapeHtml(item.name)}</h2>
+          <div class="card-price">${escapeHtml(item.price)}</div>
+          <div class="card-actions">
+            <a href="${escapeHtml(item.shopeeLink)}" target="_blank" rel="noopener noreferrer nofollow" class="btn-shopee">
+              Beli di Shopee ↗
+            </a>
+            <button type="button" class="btn-share" title="Bagikan produk #${escapeHtml(displayNumber)}" aria-label="Bagikan produk #${escapeHtml(displayNumber)}" onclick="shareProduct(${index})">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // [OPTIMASI 3] Jika gambar sudah ada di cache browser, langsung tampilkan tanpa animasi skeleton
+      const imgEl = card.querySelector("img");
+      if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+        imgEl.classList.add("is-loaded");
+        imgEl.parentElement.classList.add("is-loaded");
+      }
+
+      return card;
+    }
+
+    function appendProductBatch(startIndex, endIndex) {
+      const fragment = document.createDocumentFragment();
+      const sliceEnd = Math.min(endIndex, currentFilteredProducts.length);
+      for (let i = startIndex; i < sliceEnd; i++) {
+        fragment.appendChild(createProductCard(currentFilteredProducts[i], i));
+      }
+      productGrid.appendChild(fragment);
+    }
+
+    function updatePaginationUI() {
+      const total = currentFilteredProducts.length;
+      const shown = Math.min(visibleCount, total);
+      const remaining = Math.max(0, total - shown);
+
+      productCount.textContent =
+        total > shown
+          ? `Menampilkan ${shown} dari ${total} produk`
+          : `Menampilkan ${total} produk`;
+
+      if (remaining > 0) {
+        const nextBatch = Math.min(ITEMS_PER_PAGE, remaining);
+        loadMoreBtn.textContent = `Muat Lebih Banyak (+${nextBatch})`;
+        loadMoreInfo.textContent = `Tersisa ${remaining} produk lagi`;
+        loadMoreWrap.classList.add("is-visible");
+      } else {
+        loadMoreWrap.classList.remove("is-visible");
+      }
+    }
+
     function renderProducts() {
+      // Tetap memproses keseluruhan data produk pada niche aktif (semua ~80 produk)
       const nicheItems = productsCache[activeNiche] || [];
 
       const rawSearch = searchQuery.toLowerCase().trim();
@@ -1956,7 +2155,7 @@
         return matchCat && (isExactCode || isPartialCode || matchText);
       });
 
-      // Logika Urutkan Harga & Pinned
+      // Logika Urutkan Harga & Pinned (atas keseluruhan data hasil filter)
       if (sortBy === "cheapest") {
         filtered = [...filtered].sort((a, b) => a.numericPrice - b.numericPrice);
       } else if (sortBy === "expensive") {
@@ -1979,10 +2178,12 @@
       }
 
       currentFilteredProducts = filtered;
+      visibleCount = ITEMS_PER_PAGE; // [OPTIMASI 1] Reset ke 12 produk pertama saat filter/cari/urutkan berubah
       productGrid.innerHTML = "";
 
       if (filtered.length === 0) {
         emptyState.style.display = "block";
+        loadMoreWrap.classList.remove("is-visible"); // [OPTIMASI 1]
         if (nicheItems.length === 0) {
           emptyMessage.textContent = "Produk untuk kategori ini sedang dikurasi, cek lagi segera ya!";
           resetBtn.style.display = "none";
@@ -1995,49 +2196,17 @@
       }
 
       emptyState.style.display = "none";
-      productCount.textContent = `Menampilkan ${filtered.length} produk`;
-
-      filtered.forEach((item, index) => {
-        const card = document.createElement("article");
-        card.className = item.pinned ? "card is-pinned" : "card";
-        const displayNumber = item.code || String(item.rowNumber);
-
-        card.innerHTML = `
-          <div class="card-image-wrap" onclick="openPreviewModal(${index})">
-            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" onerror="this.src='https://placehold.co/400x400/EFE7DD/A67B5B?text=Foto+Produk'" />
-            ${item.code ? `<span class="product-code">#${escapeHtml(item.code)}</span>` : ""}
-            ${item.pinned ? `<span class="product-pin">⭐ Pilihan</span>` : ""}
-            ${item.tag ? `<span class="product-tag">${escapeHtml(item.tag)}</span>` : ""}
-            <button type="button" class="btn-preview-eye" title="Lihat pratinjau gambar" aria-label="Lihat pratinjau gambar" onclick="event.stopPropagation(); openPreviewModal(${index});">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-            </button>
-          </div>
-          <div class="card-body">
-            <span class="card-category">${escapeHtml(item.category)}</span>
-            <h2 class="card-title">${escapeHtml(item.name)}</h2>
-            <div class="card-price">${escapeHtml(item.price)}</div>
-            <div class="card-actions">
-              <a href="${escapeHtml(item.shopeeLink)}" target="_blank" rel="noopener noreferrer nofollow" class="btn-shopee">
-                Beli di Shopee ↗
-              </a>
-              <button type="button" class="btn-share" title="Bagikan produk #${escapeHtml(displayNumber)}" aria-label="Bagikan produk #${escapeHtml(displayNumber)}" onclick="shareProduct(${index})">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="18" cy="5" r="3"></circle>
-                  <circle cx="6" cy="12" r="3"></circle>
-                  <circle cx="18" cy="19" r="3"></circle>
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                </svg>
-              </button>
-            </div>
-          </div>
-        `;
-        productGrid.appendChild(card);
-      });
+      appendProductBatch(0, visibleCount); // [OPTIMASI 1] Render 12 produk pertama saja
+      updatePaginationUI();
     }
+
+    // [OPTIMASI 1] Event tombol "Muat Lebih Banyak" (hanya menambah 12 kartu baru tanpa render ulang kartu lama)
+    loadMoreBtn.addEventListener("click", () => {
+      const startIndex = visibleCount;
+      visibleCount += ITEMS_PER_PAGE;
+      appendProductBatch(startIndex, visibleCount);
+      updatePaginationUI();
+    });
 
     // =========================================================================
     // LOGIKA POP-UP PREVIEW & PINCH-TO-ZOOM + PAN
@@ -2091,6 +2260,7 @@
       previewImg.src = item.image || "https://placehold.co/600x600/EFE7DD/A67B5B?text=Foto+Produk";
       previewImg.alt = item.name;
       previewImg.onerror = function () {
+        this.onerror = null;
         this.src = "https://placehold.co/600x600/EFE7DD/A67B5B?text=Foto+Produk";
       };
 
