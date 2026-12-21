@@ -207,10 +207,27 @@
     .result-name {
       font-size: 12px;
       font-weight: 600;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .result-size {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #15803D;
+      background: #DCFCE7;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-bottom: 5px;
+      line-height: 1.35;
+    }
+
+    .result-size.is-neutral {
+      color: var(--text-secondary);
+      background: var(--accent-wood-light);
     }
 
     .result-url {
@@ -288,7 +305,7 @@
     <div class="dropzone" id="dropzone">
       <div class="dropzone-icon">📸</div>
       <h3>Tap untuk Pilih Foto Produk</h3>
-      <p>Bisa pilih banyak file .jpg / .png / .webp sekaligus</p>
+      <p>Bisa pilih banyak file sekaligus • Otomatis resize lebar maks. 800px &amp; kompres ke WebP (78%)</p>
       <input type="file" id="fileInput" accept="image/*" multiple />
     </div>
 
@@ -297,6 +314,9 @@
   </div>
 
   <script>
+    const MAX_WIDTH = 800;
+    const WEBP_QUALITY = 0.78;
+
     const ghUser = document.getElementById("ghUser");
     const ghRepo = document.getElementById("ghRepo");
     const ghFolder = document.getElementById("ghFolder");
@@ -308,6 +328,34 @@
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const resultList = document.getElementById("resultList");
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) {
+        const roundedKb = Math.round(kb);
+        if (roundedKb < 1024) return `${roundedKb} KB`;
+      }
+      return `${(kb / 1024).toFixed(1)} MB`;
+    }
+
+    function toBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
 
     function loadConfig() {
       const saved = JSON.parse(localStorage.getItem("gh_uploader_cfg") || "{}");
@@ -358,37 +406,88 @@
     });
     fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
 
-    // Fungsi Kompresi Gambar Otomatis (Max 800px, Kualitas 80%, format WebP/JPG ringan)
-    function compressImage(file, maxSize = 800, quality = 0.8) {
+    // Kompresi otomatis: lebar maks. 800px (jaga rasio aspek), format WebP kualitas 0.78 (78%)
+    function compressImage(file, maxWidth = MAX_WIDTH, quality = WEBP_QUALITY) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         const url = URL.createObjectURL(file);
+
         img.onload = () => {
           URL.revokeObjectURL(url);
-          let { width, height } = img;
 
-          if (width > maxSize || height > maxSize) {
-            if (width > height) {
-              height = Math.round((height * maxSize) / width);
-              width = maxSize;
-            } else {
-              width = Math.round((width * maxSize) / height);
-              height = maxSize;
-            }
+          const origWidth = img.naturalWidth || img.width;
+          const origHeight = img.naturalHeight || img.height;
+
+          if (!origWidth || !origHeight) {
+            reject(new Error("Dimensi gambar tidak valid."));
+            return;
+          }
+
+          let width = origWidth;
+          let height = origHeight;
+
+          // Resize hanya jika lebar asli melebihi maxWidth; pertahankan ukuran asli jika <= 800px
+          if (origWidth > maxWidth) {
+            height = Math.max(1, Math.round((origHeight * maxWidth) / origWidth));
+            width = maxWidth;
           }
 
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext("2d");
+
+          if (!ctx) {
+            reject(new Error("Browser tidak mendukung HTML5 Canvas."));
+            return;
+          }
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, width, height);
 
-          // Konversi ke WebP (jauh lebih ringan dari JPG tapi tetap tajam)
-          const dataUrl = canvas.toDataURL("image/webp", quality);
-          const base64 = dataUrl.split(",")[1];
-          resolve({ base64, ext: "webp" });
+          canvas.toBlob(
+            async (blob) => {
+              // Lepaskan memori canvas segera setelah selesai ekspor
+              canvas.width = 0;
+              canvas.height = 0;
+
+              if (!blob) {
+                reject(new Error("Gagal mengonversi gambar ke WebP."));
+                return;
+              }
+              if (blob.type !== "image/webp") {
+                reject(new Error("Browser belum mendukung ekspor WebP. Gunakan Chrome, Edge, atau Firefox terbaru."));
+                return;
+              }
+
+              try {
+                const base64 = await toBase64(blob);
+                resolve({
+                  blob,
+                  base64,
+                  ext: "webp",
+                  originalSize: file.size,
+                  compressedSize: blob.size,
+                  origWidth,
+                  origHeight,
+                  width,
+                  height
+                });
+              } catch (err) {
+                reject(err);
+              }
+            },
+            "image/webp",
+            quality
+          );
         };
-        img.onerror = reject;
+
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Gagal membaca file gambar."));
+        };
+
         img.src = url;
       });
     }
@@ -401,33 +500,76 @@
         return;
       }
 
-      for (const file of files) {
+      for (const file of Array.from(files)) {
         if (!file.type.startsWith("image/")) continue;
 
-        const cleanBase = file.name
-          .replace(/\.[^/.]+$/, "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, "-")
-          .replace(/-+/g, "-")
-          .slice(0, 25);
+        const cleanBase =
+          file.name
+            .replace(/\.[^/.]+$/, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 25)
+            .replace(/-+$/, "") || "produk";
 
         const itemEl = document.createElement("div");
         itemEl.className = "result-item";
         const previewUrl = URL.createObjectURL(file);
         itemEl.innerHTML = `
-          <img src="${previewUrl}" class="result-thumb" />
+          <img src="${previewUrl}" class="result-thumb" alt="${escapeHtml(cleanBase)}" />
           <div class="result-info">
-            <div class="result-name">${cleanBase}</div>
-            <div class="status-text">Mengompres & mengunggah...</div>
+            <div class="result-name">${escapeHtml(cleanBase)}</div>
+            <div class="status-text">Mengompres ${formatBytes(file.size)} ke WebP...</div>
           </div>
         `;
         resultList.prepend(itemEl);
 
+        let compressedPreviewUrl = null;
         try {
           // Kompres foto sebelum dikirim ke GitHub
-          const { base64, ext } = await compressImage(file);
+          const {
+            blob,
+            base64,
+            ext,
+            originalSize,
+            compressedSize,
+            origWidth,
+            origHeight,
+            width,
+            height
+          } = await compressImage(file);
+
           const finalName = `${cleanBase}-${Date.now().toString().slice(-4)}.${ext}`;
           const filePath = cfg.folder ? `${cfg.folder}/${finalName}` : finalName;
+
+          const origLabel = formatBytes(originalSize);
+          const newLabel = formatBytes(compressedSize);
+          const savedPercent =
+            originalSize > 0
+              ? Math.round(((originalSize - compressedSize) / originalSize) * 100)
+              : 0;
+          const sizeComparisonText =
+            savedPercent > 0
+              ? `${origLabel} → ${newLabel} (hemat ${savedPercent}%)`
+              : `${origLabel} → ${newLabel}`;
+          const sizeBadgeClass = savedPercent > 0 ? "result-size" : "result-size is-neutral";
+          const nameSuffix =
+            compressedSize <= originalSize && compressedSize < 100 * 1024
+              ? " (Super Ringan ✓)"
+              : " ✓";
+
+          // Ganti thumbnail ke versi WebP hasil kompresi & bebaskan preview asli
+          compressedPreviewUrl = URL.createObjectURL(blob);
+          const thumbEl = itemEl.querySelector(".result-thumb");
+          if (thumbEl) thumbEl.src = compressedPreviewUrl;
+          URL.revokeObjectURL(previewUrl);
+
+          const statusEl = itemEl.querySelector(".status-text");
+          if (statusEl) {
+            statusEl.textContent = `Mengunggah ke GitHub (${sizeComparisonText})...`;
+          }
+
           const apiUrl = `https://api.github.com/repos/${cfg.user}/${cfg.repo}/contents/${filePath}`;
 
           const res = await fetch(apiUrl, {
@@ -450,16 +592,23 @@
           const publicUrl = `https://${cfg.user}.github.io/${cfg.repo}/${filePath}`;
 
           itemEl.innerHTML = `
-            <img src="${previewUrl}" class="result-thumb" />
+            <img src="${compressedPreviewUrl}" class="result-thumb" alt="${escapeHtml(finalName)}" />
             <div class="result-info">
-              <div class="result-name">${finalName} (Super Ringan ✓)</div>
-              <input type="text" class="result-url" value="${publicUrl}" readonly />
+              <div class="result-name">${escapeHtml(finalName)}${nameSuffix}</div>
+              <div class="${sizeBadgeClass}" title="Dimensi: ${origWidth}×${origHeight} → ${width}×${height} px">${escapeHtml(sizeComparisonText)}</div>
+              <input type="text" class="result-url" value="${escapeHtml(publicUrl)}" readonly />
             </div>
-            <button class="btn-copy" onclick="copyLink(this, '${publicUrl}')">Salin Link</button>
+            <button class="btn-copy" onclick="copyLink(this, '${escapeHtml(publicUrl)}')">Salin Link</button>
           `;
         } catch (err) {
-          itemEl.querySelector(".status-text").textContent = `Gagal: ${err.message}`;
-          itemEl.querySelector(".status-text").style.color = "#DC2626";
+          if (compressedPreviewUrl) {
+            URL.revokeObjectURL(compressedPreviewUrl);
+          }
+          const statusEl = itemEl.querySelector(".status-text");
+          if (statusEl) {
+            statusEl.textContent = `Gagal: ${err.message}`;
+            statusEl.style.color = "#DC2626";
+          }
         }
       }
       fileInput.value = "";
